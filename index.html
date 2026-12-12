@@ -89,14 +89,12 @@ body.ar #stage{background:transparent;border-color:transparent}
 </head>
 <body>
 <canvas id="fw"></canvas>
-<audio id="bgm" src="lost_wood_theme_song.mp3" loop preload="auto"></audio>
 <video id="cam" autoplay playsinline muted></video>
 
 <div class="wrap">
   <div class="top">
     <span class="chip">🔥 Quiz Kelas Kebakaran</span>
     <span class="chip">Skor: <b id="score">0</b></span>
-    <button class="chip" id="musBtn" style="cursor:pointer">🎵 Musik: Nyala</button>
     <button class="chip" id="camBtn" style="cursor:pointer">📷 Mode AR: Mati</button>
   </div>
 
@@ -356,13 +354,27 @@ function startFireworks(ms){
 function stopFireworks(){ fwRun=false; rockets=[]; sparks=[]; fx.setTransform(1,0,0,1,0,0); fx.clearRect(0,0,fwC.width,fwC.height); }
 
 /* ===== MODE AR (kamera sebagai latar) ===== */
-let stream=null;
+let stream=null,camWd=null,camBad=0;
 $("camBtn").onclick=async()=>{
   const v=$("cam");
-  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;v.style.display="none";document.body.classList.remove("ar");$("camBtn").textContent="📷 Mode AR: Mati";return}
+  if(stream){clearInterval(camWd);stream.getTracks().forEach(t=>t.stop());stream=null;v.style.display="none";document.body.classList.remove("ar");$("camBtn").textContent="📷 Mode AR: Mati";return}
   try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
-    v.srcObject=stream;v.style.display="block";document.body.classList.add("ar");$("camBtn").textContent="📷 Mode AR: Nyala";
+    try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false}); }
+    catch(_){ stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false}); }
+    v.muted=true; v.setAttribute("playsinline",""); v.srcObject=stream;v.style.display="block";document.body.classList.add("ar");$("camBtn").textContent="📷 Mode AR: Nyala";
+    try{ await v.play(); }catch(_){}
+    v.onpause=()=>{ if(stream) v.play().catch(()=>{}); };
+    clearInterval(camWd); camBad=0;
+    camWd=setInterval(async()=>{
+      if(!stream) return;
+      const tr=stream.getVideoTracks()[0];
+      if(!tr||tr.readyState!=="live"||!v.videoWidth){
+        if(v.paused) v.play().catch(()=>{});
+        if(++camBad>=3){ camBad=0;
+          try{ stream.getTracks().forEach(t=>t.stop()); stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false}); v.srcObject=stream; v.play().catch(()=>{}); }catch(_){}
+        }
+      } else camBad=0;
+    },1500);
     say("Mode AR aktif!","happy");
   }catch(e){ say("Kamera tidak bisa dibuka","normal"); }
 };
@@ -371,9 +383,9 @@ $("camBtn").onclick=async()=>{
 /* ===== OBJEK 3D (Three.js). Jika gagal dimuat, kuis tetap jalan tanpa adegan 3D ===== */
 let S3=null;
 (function(){try{
-if(!window.THREE) return;
+if(!window.THREE||location.search.indexOf("no3d")>-1) return;
 const T=THREE, cv=$("c3d");
-const rd=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
+const rd=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:false,powerPreference:"low-power"});
 const sc=new T.Scene(), cam=new T.PerspectiveCamera(40,2,.1,50);
 cam.position.set(0,1.8,6.4); cam.lookAt(0,1,0);
 sc.add(new T.AmbientLight(0xffffff,.75));
@@ -425,8 +437,9 @@ function react(ok){
 function loop(){
   requestAnimationFrame(loop);
   if(!S.g||!cv.offsetParent) return;
+  if(document.body.classList.contains("ar") && ((S.fc=(S.fc||0)+1)%3)) return;
   const w=cv.clientWidth,h=cv.clientHeight; if(!w||!h) return;
-  if(S.w!==w||S.h!==h){S.w=w;S.h=h;rd.setPixelRatio(Math.min(devicePixelRatio,2));rd.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  if(S.w!==w||S.h!==h){S.w=w;S.h=h;rd.setPixelRatio(Math.min(devicePixelRatio,1.5));rd.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
   const t=S.t+=.016;
   S.g.rotation.y=S.rot+(S.drag?0:Math.sin(t*.7)*.3);
   if(S.dly>0) S.dly--; else if(S.dly===0) S.fires.forEach(f=>{f.userData.k=Math.max(0,f.userData.k-.012)});
@@ -448,19 +461,6 @@ pick=function(i,b){const was=answered;_p(i,b);if(!was){try{react(cur[i].c)}catch
 finish=function(){_f();$("stage").classList.add("hide")};
 requestAnimationFrame(loop);
 }catch(e){S3=null}})();
-</script>
-<script>
-(function(){
-  const bgm=document.getElementById("bgm"), btn=document.getElementById("musBtn");
-  let on=true, started=false;
-  bgm.volume=.8; bgm.loop=true;
-  bgm.addEventListener("ended",()=>{ bgm.currentTime=0; play(); });
-  function play(){ if(!on) return; const r=bgm.play(); if(r&&r.catch) r.catch(()=>{}); }
-  document.getElementById("go").addEventListener("click",()=>{started=true;bgm.volume=.8;play()});
-  btn.onclick=()=>{ on=!on; btn.textContent=on?"🎵 Musik: Nyala":"🔇 Musik: Mati"; if(on){ if(started) play(); } else bgm.pause(); };
-  document.addEventListener("visibilitychange",()=>{ if(document.hidden) bgm.pause(); else if(started) play(); });
-  const f0=finish; finish=function(){ f0(); bgm.volume=.35; };
-})();
 </script>
 </body>
 </html>
