@@ -35,14 +35,48 @@ td,th{border:1px solid var(--line);padding:6px 8px;text-align:left}
 /* Mascot */
 #fw{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 .big{font-size:60px;font-weight:800;color:var(--accent);line-height:1.1;margin:8px 0}
-#mascot{position:fixed;left:8px;bottom:0;z-index:5;width:150px;pointer-events:none;margin-bottom:env(safe-area-inset-bottom,0px)}
+#mascot{position:fixed;right:8px;bottom:0;z-index:5;width:150px;pointer-events:none;margin-bottom:env(safe-area-inset-bottom,0px)}
 #mascot svg,#mascot img{width:100%;display:block}
-#bubble{position:absolute;left:100px;bottom:130px;min-width:120px;max-width:200px;background:#fff;color:#16242b;border:2px solid var(--teal);border-radius:14px;padding:8px 12px;font-weight:700;font-size:15px;opacity:0;transform:scale(.8);transition:.2s;transform-origin:bottom left}
+#bubble{position:absolute;right:100px;left:auto;bottom:130px;min-width:120px;max-width:200px;background:#fff;color:#16242b;border:2px solid var(--teal);border-radius:14px;padding:8px 12px;font-weight:700;font-size:15px;opacity:0;transform:scale(.8);transition:.2s;transform-origin:bottom right}
 #bubble.show{opacity:1;transform:scale(1)}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
 #mascot.wrong{animation:shake .4s}#mascot.happy{animation:hop .5s}
-@media (max-width:480px){#mascot{width:120px}#bubble{left:80px;bottom:105px}}
+@media (max-width:480px){#mascot{width:100px}#bubble{right:80px;left:auto;bottom:95px}}
+.exp.bad{border-left-color:var(--bad)}
+.exp b{display:block;margin-bottom:4px}
+
+/* ===== TAMPILAN RINGKAS DI HP ===== */
+@media (max-width:600px){
+  .wrap{padding:10px 10px 160px}
+  .card{padding:14px}
+  h1{font-size:22px}
+  h2{font-size:18px;margin-bottom:10px}
+  .chip{font-size:13px;padding:5px 10px}
+  .top{margin-bottom:8px}
+  .opts{grid-template-columns:1fr 1fr;gap:8px}
+  .opt{font-size:15px;padding:10px;line-height:1.3}
+  .exp{margin-top:10px;padding:10px;font-size:14px}
+  .row{margin-top:10px}
+}
+body.ar .card{background:color-mix(in srgb,var(--card) 82%,transparent)}
+@media (orientation:landscape) and (max-height:540px){
+  .wrap{max-width:100%;padding:8px 84px 10px 12px}
+  .top{margin-bottom:6px}
+  .card{padding:12px 14px}
+  h2{font-size:17px;margin-bottom:6px}
+  #play:not(.hide){display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start;
+    grid-template-areas:"bar bar" "meta meta" "q opts" "exp opts" "nrow opts"}
+  #play .bar{grid-area:bar;margin-bottom:8px}
+  #play .meta{grid-area:meta}
+  #q{grid-area:q}
+  #opts{grid-area:opts;grid-template-columns:1fr;gap:8px}
+  #exp{grid-area:exp;margin-top:6px}
+  #play .nrow{grid-area:nrow}
+  .opt{font-size:15px;padding:9px 12px}
+  #mascot{width:64px}
+  #bubble{right:70px;left:auto;bottom:50px;font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -72,19 +106,20 @@ td,th{border:1px solid var(--line);padding:6px 8px;text-align:left}
 
   <div class="card hide" id="play">
     <div class="bar"><i id="prog"></i></div>
-    <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+    <div class="meta" style="display:flex;justify-content:space-between;margin-bottom:8px">
       <span class="lvl" id="lvl"></span><span id="num" style="color:var(--muted)"></span>
     </div>
     <h2 id="q"></h2>
     <div class="opts" id="opts"></div>
     <div class="exp hide" id="exp"></div>
-    <div class="row"><button class="btn hide" id="next">Lanjut ➜</button></div>
+    <div class="row nrow"><button class="btn hide" id="next">Lanjut ➜</button></div>
   </div>
 
   <div class="card hide" id="end">
     <h1 id="endT"></h1>
     <div class="big" id="endScore">0</div>
     <p id="endP"></p>
+    <div id="review" class="hide"></div>
     <div class="row"><button class="btn" id="again">Main Lagi</button></div>
   </div>
 </div>
@@ -196,7 +231,7 @@ function playBuzzer(){ playSfx("buzzer"); }
 
 /* ===== LOGIKA ===== */
 const $=id=>document.getElementById(id);
-let li=0, qi=0, score=0, answered=false, total=LEVELS.reduce((s,l)=>s+l.qs.length,0), done=0, cur;
+let li=0, qi=0, score=0, answered=false, total=LEVELS.reduce((s,l)=>s+l.qs.length,0), done=0, cur, log=[];
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 function render(){
@@ -214,6 +249,8 @@ function render(){
 function pick(i,btn){
   if(answered) return; answered=true; done++;
   const Q=LEVELS[li].qs[qi], ok=cur[i].c;
+  const pre=(Q.o.join("")==="ABCD")?"Kelas ":"";
+  log.push({q:Q.q, ok:ok, mine:pre+cur[i].t, right:pre+cur.find(p=>p.c).t, e:Q.e, lv:LEVELS[li].name});
   [...$("opts").children].forEach((b,k)=>{b.disabled=true; if(cur[k].c) b.classList.add("ok")});
   if(ok){ score+=10*(li+1); playCihuy(); say(PRAISE[Math.floor(Math.random()*PRAISE.length)],"happy"); }
   else { btn.classList.add("bad"); playBuzzer(); say("Tetot!","wrong"); }
@@ -221,6 +258,7 @@ function pick(i,btn){
   $("exp").textContent=(ok?"Benar! ":"Kurang tepat. ")+Q.e; $("exp").classList.remove("hide");
   const last=(li===LEVELS.length-1 && qi===LEVELS[li].qs.length-1);
   $("next").textContent=last?"Lihat Hasil":"Lanjut ➜"; $("next").classList.remove("hide");
+  try{ $("next").scrollIntoView({block:"center",behavior:"smooth"}); }catch(e){}
 }
 function next(){
   qi++;
@@ -230,7 +268,25 @@ function next(){
   }
   render();
 }
+function renderReview(){
+  const box=$("review"), wrong=log.filter(x=>!x.ok), right=log.length-wrong.length;
+  box.innerHTML="";
+  const h=document.createElement("h2"); h.textContent="Rekap: "+right+" benar dari "+log.length+" soal"; box.appendChild(h);
+  const p=document.createElement("p");
+  p.textContent=wrong.length?"Soal yang masih salah, pelajari lagi ya:":"Semua jawabanmu benar, tidak ada yang perlu diulang. 🎉";
+  box.appendChild(p);
+  wrong.forEach(x=>{
+    const d=document.createElement("div"); d.className="exp bad"; d.style.marginBottom="10px";
+    const t=document.createElement("b"); t.textContent=x.q; d.appendChild(t);
+    [["Jawabanmu: ",x.mine],["Yang benar: ",x.right],["Penjelasan: ",x.e]].forEach(r=>{
+      const l=document.createElement("div"); l.textContent=r[0]+r[1]; d.appendChild(l);
+    });
+    box.appendChild(d);
+  });
+  box.classList.remove("hide");
+}
 function finish(){
+  renderReview();
   $("play").classList.add("hide"); $("end").classList.remove("hide");
   const max=LEVELS.reduce((s,l,i)=>s+l.qs.length*10*(i+1),0), pct=score/max;
   const t=pct>=.9?"Ahli Pemadam! 🏆":pct>=.6?"Petugas Siaga! 🚒":"Terus Berlatih! 🔥";
@@ -239,7 +295,7 @@ function finish(){
   playSfx("yatta"); startFireworks(7000);
   say(pct>=.6?"Luar biasa, kamu hebat!":"Ayo coba lagi, kamu pasti bisa!",pct>=.6?"happy":"normal");
 }
-$("go").onclick=()=>{initAudio();$("start").classList.add("hide");$("play").classList.remove("hide");li=qi=score=done=0;$("score").textContent=0;render();say("Ayo mulai! Semangat!","happy")};
+$("go").onclick=()=>{initAudio();$("start").classList.add("hide");$("play").classList.remove("hide");li=qi=score=done=0;log=[];$("score").textContent=0;render();say("Ayo mulai! Semangat!","happy")};
 $("next").onclick=next;
 $("again").onclick=()=>{stopFireworks();$("end").classList.add("hide");$("start").classList.remove("hide")};
 
@@ -294,10 +350,10 @@ function stopFireworks(){ fwRun=false; rockets=[]; sparks=[]; fx.setTransform(1,
 let stream=null;
 $("camBtn").onclick=async()=>{
   const v=$("cam");
-  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;v.style.display="none";$("camBtn").textContent="📷 Mode AR: Mati";return}
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;v.style.display="none";document.body.classList.remove("ar");$("camBtn").textContent="📷 Mode AR: Mati";return}
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
-    v.srcObject=stream;v.style.display="block";$("camBtn").textContent="📷 Mode AR: Nyala";
+    v.srcObject=stream;v.style.display="block";document.body.classList.add("ar");$("camBtn").textContent="📷 Mode AR: Nyala";
     say("Mode AR aktif!","happy");
   }catch(e){ say("Kamera tidak bisa dibuka","normal"); }
 };
