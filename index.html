@@ -453,12 +453,13 @@ requestAnimationFrame(loop);
 (function(){
   const bgm=document.getElementById("bgm"), btn=document.getElementById("musBtn");
   let on=true, started=false;
-  bgm.volume=.35;
+  bgm.volume=.8; bgm.loop=true;
+  bgm.addEventListener("ended",()=>{ bgm.currentTime=0; play(); });
   function play(){ if(!on) return; const r=bgm.play(); if(r&&r.catch) r.catch(()=>{}); }
-  document.getElementById("go").addEventListener("click",()=>{started=true;bgm.volume=.35;play()});
+  document.getElementById("go").addEventListener("click",()=>{started=true;bgm.volume=.8;play()});
   btn.onclick=()=>{ on=!on; btn.textContent=on?"🎵 Musik: Nyala":"🔇 Musik: Mati"; if(on){ if(started) play(); } else bgm.pause(); };
   document.addEventListener("visibilitychange",()=>{ if(document.hidden) bgm.pause(); else if(started) play(); });
-  const f0=finish; finish=function(){ f0(); bgm.volume=.15; };
+  const f0=finish; finish=function(){ f0(); bgm.volume=.35; };
 })();
 </script>
 </body>
